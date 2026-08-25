@@ -1,0 +1,819 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BurstDrive 网盘加速器</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #030604;
+  --panel: rgba(4, 12, 8, .9);
+  --panel-strong: rgba(5, 18, 12, .98);
+  --line: rgba(50, 255, 142, .2);
+  --line-strong: rgba(50, 255, 142, .45);
+  --text: #d9ffe9;
+  --muted: #74a987;
+  --faint: #446653;
+  --blue: #40e6ff;
+  --blue-strong: #00c8ff;
+  --green: #32ff8e;
+  --red: #ff5470;
+  --amber: #f7d85c;
+  --shadow: 0 24px 80px rgba(0, 0, 0, .68), 0 0 42px rgba(50,255,142,.08);
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "PingFang SC", monospace;
+  background:
+    radial-gradient(circle at 20% -15%, rgba(50,255,142,.18), transparent 30rem),
+    radial-gradient(circle at 86% 0%, rgba(0,200,255,.12), transparent 26rem),
+    linear-gradient(180deg, #07120b 0%, var(--bg) 48%, #010302 100%);
+  color: var(--text);
+  min-height: 100vh;
+}
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(rgba(50,255,142,.08) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(50,255,142,.05) 1px, transparent 1px),
+    repeating-linear-gradient(180deg, rgba(255,255,255,.035) 0 1px, transparent 1px 4px);
+  background-size: 34px 34px, 34px 34px, 100% 4px;
+  mask-image: linear-gradient(to bottom, rgba(0,0,0,.86), transparent 78%);
+  opacity: .65;
+}
+header {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  padding: 16px 28px;
+  border-bottom: 1px solid var(--line-strong);
+  background: rgba(1, 5, 3, .86);
+  backdrop-filter: blur(10px);
+  display: flex;
+  align-items: center;
+  gap: 28px;
+}
+.brand { display: flex; align-items: center; gap: 12px; min-width: 220px; }
+.logo {
+  width: 38px;
+  height: 38px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  position: relative;
+  background:
+    radial-gradient(circle at 66% 30%, rgba(64,230,255,.52), transparent 30%),
+    linear-gradient(135deg, rgba(50,255,142,.22), rgba(0,0,0,.24));
+  box-shadow: 0 0 28px rgba(50,255,142,.18), inset 0 0 18px rgba(64,230,255,.1);
+}
+.logo::before {
+  content: "";
+  position: absolute;
+  left: 9px;
+  top: 7px;
+  width: 18px;
+  height: 22px;
+  background: var(--green);
+  clip-path: polygon(48% 0, 100% 0, 66% 38%, 100% 38%, 28% 100%, 48% 54%, 8% 54%);
+  filter: drop-shadow(0 0 10px rgba(50,255,142,.65));
+}
+.logo::after {
+  content: "";
+  position: absolute;
+  right: -5px;
+  top: 16px;
+  width: 12px;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--blue);
+  box-shadow: -8px 0 0 rgba(64,230,255,.42), -16px 0 0 rgba(64,230,255,.18);
+}
+.brand h1 { font-size: 18px; font-weight: 900; letter-spacing: -.04em; line-height: 1; text-shadow: 0 0 14px rgba(50,255,142,.28); }
+.brand h1 span { color: var(--green); }
+.brand p { margin-top: 4px; color: var(--faint); font-size: 10px; letter-spacing: .14em; text-transform: uppercase; }
+nav { display: flex; gap: 8px; }
+nav button {
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--muted);
+  font-size: 12px;
+  cursor: pointer;
+  padding: 9px 13px;
+  border-radius: 4px;
+  transition: .18s ease;
+}
+nav button:hover { color: var(--text); background: rgba(50,255,142,.07); border-color: var(--line); }
+nav button.active { color: var(--green); background: rgba(50,255,142,.1); border-color: var(--line-strong); box-shadow: inset 0 0 18px rgba(50,255,142,.06); }
+main { max-width: 1040px; margin: 0 auto; padding: 34px 20px 70px; position: relative; }
+.card {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 20px;
+  margin-bottom: 18px;
+  box-shadow: var(--shadow);
+  backdrop-filter: blur(8px);
+  position: relative;
+  overflow: hidden;
+}
+.card::before {
+  content: "● ● ●";
+  display: block;
+  margin: -20px -20px 18px;
+  padding: 9px 14px;
+  color: rgba(50,255,142,.42);
+  letter-spacing: 7px;
+  font-size: 10px;
+  background: rgba(50,255,142,.055);
+  border-bottom: 1px solid var(--line);
+}
+.card:hover { border-color: var(--line-strong); }
+.row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+input[type=text], input[type=password], textarea, select {
+  background: rgba(0, 0, 0, .46);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  color: var(--text);
+  padding: 12px 14px;
+  font-size: 13px;
+  outline: none;
+  width: 100%;
+  box-shadow: inset 0 0 18px rgba(0,0,0,.28);
+  transition: border-color .16s ease, box-shadow .16s ease, background .16s ease;
+}
+input:focus, textarea:focus, select:focus { border-color: var(--green); box-shadow: 0 0 0 3px rgba(50,255,142,.11), 0 0 22px rgba(50,255,142,.08); }
+textarea { resize: vertical; min-height: 78px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+label.f { display: block; font-size: 12px; color: var(--green); margin: 14px 0 7px; font-weight: 700; letter-spacing: .02em; text-transform: uppercase; }
+button.primary, button.ghost {
+  border-radius: 4px;
+  padding: 10px 16px;
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+  transition: transform .16s ease, border-color .16s ease, background .16s ease, color .16s ease;
+}
+button.primary { background: rgba(50,255,142,.1); color: var(--green); border: 1px solid var(--line-strong); box-shadow: 0 0 24px rgba(50,255,142,.08); }
+button.primary:hover { transform: translateY(-1px); }
+button.primary:disabled { background: #26324c; color: #738098; cursor: not-allowed; box-shadow: none; transform: none; }
+button.ghost { background: rgba(0,0,0,.18); border: 1px solid var(--line); color: var(--muted); }
+button.ghost:hover { border-color: var(--line-strong); color: var(--green); background: rgba(50,255,142,.08); }
+button.danger { color: var(--red); }
+.hint { font-size: 12px; color: var(--muted); line-height: 1.7; }
+.msg { margin-top: 12px; font-size: 13px; border-radius: 4px; padding: 10px 13px; display: none; }
+.msg.err { display: block; background: rgba(255, 122, 138, .1); color: #ff9aa6; border: 1px solid rgba(255, 122, 138, .24); }
+.msg.ok { display: block; background: rgba(110, 231, 168, .1); color: #9af0c2; border: 1px solid rgba(110, 231, 168, .24); }
+.tree { margin-top: 14px; user-select: none; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: rgba(0,0,0,.28); }
+.node { padding-left: 18px; }
+.node-line { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-top: 1px solid rgba(139,155,190,.09); cursor: default; font-size: 13px; }
+.node-line:first-child { border-top: none; }
+.node-line:hover { background: rgba(50,255,142,.06); }
+.node-line .name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.node-line .size { color: var(--faint); font-size: 12px; white-space: nowrap; }
+.node-line.dir { font-weight: 650; }
+.caret { width: 16px; text-align: center; cursor: pointer; color: var(--muted); }
+input[type=checkbox] { accent-color: var(--blue); width: 16px; height: 16px; cursor: pointer; }
+.badge { font-size: 11px; line-height: 1; padding: 5px 8px; border-radius: 4px; border: 1px solid rgba(255,255,255,.08); white-space: nowrap; text-transform: uppercase; }
+.badge.downloading { background: rgba(64,230,255,.1); color: var(--blue); border-color: rgba(64,230,255,.3); }
+.badge.completed { background: rgba(110,231,168,.13); color: var(--green); border-color: rgba(110,231,168,.26); }
+.badge.failed { background: rgba(255,122,138,.12); color: var(--red); border-color: rgba(255,122,138,.24); }
+.badge.cancelled, .badge.pending, .badge.preparing { background: rgba(255,255,255,.06); color: var(--muted); }
+.task { background: rgba(0,0,0,.3); border: 1px solid var(--line); border-radius: 6px; padding: 16px; margin-top: 12px; }
+.task-head { display: flex; align-items: center; gap: 10px; }
+.task-title { font-size: 14px; font-weight: 760; letter-spacing: -.01em; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #f2fff7; }
+.task-title::before { content: "file://"; color: var(--faint); font-weight: 500; }
+.progress { height: 10px; background: rgba(255,255,255,.055); border-radius: 2px; margin: 14px 0 10px; overflow: hidden; border: 1px solid rgba(50,255,142,.16); }
+.progress > div { height: 100%; background: repeating-linear-gradient(90deg, var(--green) 0 10px, #21c971 10px 14px); border-radius: 1px; transition: width .6s ease; width: 0; box-shadow: 0 0 18px rgba(50,255,142,.34); }
+.task-meta { font-size: 12px; color: var(--muted); display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.task-meta span, #taskSummary > span { background: rgba(0,0,0,.26); border: 1px solid rgba(50,255,142,.13); border-radius: 4px; padding: 5px 8px; }
+#taskSummary { margin-bottom: 14px; }
+#taskSummary .v { color: #f2fff7; font-weight: 700; }
+.flipdigits { display: inline-flex; align-items: center; height: 1.6em; overflow: hidden; vertical-align: -0.5em; color: #f2fff7; }
+.fc { position: relative; display: inline-block; width: .78em; height: 1.6em; overflow: hidden; text-align: center; }
+.fc.colon { width: .42em; }
+.fc b { position: absolute; left: 0; right: 0; top: 0; line-height: 1.6em; font-weight: 700; color: var(--green); text-shadow: 0 0 12px rgba(50,255,142,.4); }
+.fc .fout { animation: pdl-flipout .32s ease forwards; }
+.fc .fin { transform: translateY(110%); animation: pdl-flipin .32s ease forwards; }
+@keyframes pdl-flipout { to { transform: translateY(-110%); opacity: .15; } }
+@keyframes pdl-flipin { to { transform: translateY(0); } }
+.stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-top: 10px; }
+.stat-grid > div { background: rgba(0,0,0,.22); border: 1px solid var(--line); border-radius: 6px; padding: 4px 12px 12px; }
+.kv { font-size: 13px; }
+.kv b { color: #fff; }
+.empty { text-align: center; color: var(--faint); padding: 42px 0; font-size: 13px; }
+details { border: 1px solid var(--line); border-radius: 6px; padding: 12px; background: rgba(0,0,0,.22); }
+summary { list-style: none; }
+summary::-webkit-details-marker { display: none; }
+@media (max-width: 680px) {
+  header { padding: 14px 16px; flex-direction: column; align-items: stretch; gap: 12px; }
+  .brand { min-width: 0; }
+  nav { width: 100%; display: grid; grid-template-columns: repeat(3, 1fr); }
+  nav button { padding: 10px 6px; }
+  main { padding: 22px 12px 54px; }
+  .card { border-radius: 18px; padding: 16px; }
+  .task-head { align-items: flex-start; flex-wrap: wrap; }
+  .task-title { flex-basis: 100%; order: -1; white-space: normal; }
+  #pwdInput { width: 100% !important; }
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <div class="logo" aria-hidden="true"></div>
+    <div>
+      <h1>Burst<span>Drive</span></h1>
+      <p>parallel cloud accelerator</p>
+    </div>
+  </div>
+  <nav>
+    <button data-tab="parse" class="active">解析下载</button>
+    <button data-tab="tasks">任务列表</button>
+    <button data-tab="settings">设置</button>
+  </nav>
+</header>
+
+<main>
+<section id="tab-parse">
+  <div class="card">
+    <label class="f">网盘分享链接（夸克）</label>
+    <div class="row">
+      <input type="text" id="linkInput" placeholder="https://pan.quark.cn/s/xxxx">
+    </div>
+    <div class="row" style="margin-top:10px;">
+      <input type="text" id="pwdInput" placeholder="提取码（可选，链接含 ?pwd= 时自动读取）" style="width:180px;">
+      <button class="primary" id="parseBtn" onclick="doParse()">run parse</button>
+      <span id="providerTag" class="hint"></span>
+    </div>
+    <p class="hint" style="margin-top:10px;">note: 访客免登录只支持夸克官方允许的公开直链；大文件通常需要登录。已完成任务会自动从列表隐藏。</p>
+    <div id="parseMsg" class="msg"></div>
+  </div>
+
+  <div class="card" id="resultCard" style="display:none;">
+    <div class="row" style="justify-content:space-between;">
+      <div>
+        <div style="font-size:14px;font-weight:600;" id="shareTitle"></div>
+        <div class="hint" id="shareMeta" style="margin-top:4px;"></div>
+      </div>
+      <div class="row">
+        <button class="ghost" onclick="toggleAll(true)">全选</button>
+        <button class="ghost" onclick="toggleAll(false)">取消全选</button>
+      </div>
+    </div>
+    <div class="tree" id="treeBox"></div>
+    <div class="row" style="margin-top:16px;justify-content:space-between;">
+      <span class="hint" id="selInfo"></span>
+       <button class="primary" id="createBtn" onclick="createTask()">spawn download</button>
+    </div>
+  </div>
+</section>
+
+<section id="tab-tasks" style="display:none;">
+  <div class="card">
+    <div id="taskSummary" class="task-meta" style="margin-bottom:10px;display:none;">
+      <span>已用时 <span id="sumTime" class="flipdigits">00:00:00</span></span>
+      <span>预计还需 <span id="sumEta" class="v">—</span></span>
+      <span>平均速度 <span id="sumAvg" class="v">—</span></span>
+      <span>实时速度 <span id="sumSpeed" class="v">0 B/s</span></span>
+      <span>下载中 <span id="sumActive" class="v">0 个</span></span>
+    </div>
+    <div id="taskList"><div class="empty">暂无任务</div></div>
+  </div>
+</section>
+
+<section id="tab-settings" style="display:none;">
+  <div class="card">
+    <label class="f">夸克网盘账号</label>
+    <div class="row">
+      <button class="primary" id="qrBtn" onclick="startQrLogin()">扫码登录（推荐）</button>
+      <span class="hint">使用夸克 APP 扫码，自动获取 Cookie</span>
+    </div>
+    <div id="qrArea" style="display:none;margin-top:14px;">
+      <div style="background:#fff;border-radius:10px;padding:10px;width:220px;" id="qrBox"></div>
+      <p class="hint" id="qrStatus" style="margin-top:8px;">请用夸克 APP 扫描二维码…</p>
+    </div>
+    <details style="margin-top:10px;">
+      <summary class="hint" style="cursor:pointer;">手动粘贴 Cookie（备用）</summary>
+      <textarea id="quarkCookie" placeholder="__pus=...; __puus=...; ..." style="margin-top:8px;"></textarea>
+    </details>
+    <div class="row" style="margin-top:8px;">
+      <button class="ghost" onclick="checkQuark()">测试夸克连接</button>
+      <button class="ghost danger" onclick="logoutQuark()">退出登录</button>
+      <span class="hint" id="quarkInfo"></span>
+    </div>
+  </div>
+
+  <div class="card">
+    <label class="f">网盘空间管理（清理文件腾出转存空间）</label>
+    <div class="row">
+      <button class="ghost" onclick="loadDrive()">刷新根目录</button>
+      <button class="ghost danger" onclick="deleteSelected()">删除勾选项</button>
+      <button class="ghost danger" onclick="cleanTmp()">一键清空 .pan-dl-tmp</button>
+      <span class="hint" id="driveInfo"></span>
+    </div>
+    <div id="driveList" class="tree" style="max-height:260px;overflow:auto;margin-top:10px;"></div>
+  </div>
+
+  <div class="card">
+    <label class="f">下载保存目录</label>
+    <input type="text" id="downloadDir" style="max-width:420px;">
+    <div style="display:none;">
+    <div class="stat-grid">
+      <div>
+        <label class="f">单任务并发连接数</label>
+        <select id="conns">
+          <option value="1">1 线程（避风控）</option>
+          <option value="2">2 线程</option>
+          <option value="4">4 线程</option>
+          <option value="8">8 线程</option>
+          <option value="12">12 线程（激进）</option>
+          <option value="24">24 线程（v2 激进）</option>
+          <option value="64">64 线程（v2 压测）</option>
+          <option value="128">128 线程（v2 极限）</option>
+          <option value="256">256 线程（v2 暴力）</option>
+          <option value="512">512 线程（v2 上限）</option>
+          <option value="768">768 线程（v2 冲刺）</option>
+          <option value="1024">1024 线程（v2 实验）</option>
+        </select>
+      </div>
+      <div>
+        <label class="f">下载引擎</label>
+        <select id="downloadEngine">
+          <option value="auto">自动（优先 aria2c）</option>
+          <option value="aria2">强制 aria2c</option>
+          <option value="v2">自研 v2 分片</option>
+          <option value="python">内置 Python</option>
+        </select>
+      </div>
+      <div>
+        <label class="f">aria2 低速重启阈值</label>
+        <select id="aria2MinSpeed">
+          <option value="0">关闭（避风控）</option>
+          <option value="3">3 MB/s</option>
+          <option value="5">5 MB/s</option>
+          <option value="10">10 MB/s</option>
+          <option value="20">20 MB/s</option>
+        </select>
+      </div>
+      <div>
+        <label class="f">同时下载任务数</label>
+        <select id="maxTasks">
+          <option value="1">1 个</option><option value="2">2 个</option><option value="3">3 个</option>
+        </select>
+      </div>
+      <div>
+        <label class="f">aria2 无进度重启等待</label>
+        <select id="aria2WatchSeconds">
+          <option value="90">90 秒</option>
+          <option value="180">3 分钟</option>
+          <option value="300">5 分钟（避风控）</option>
+        </select>
+      </div>
+      <div>
+        <label class="f">aria2 直链镜像数</label>
+        <select id="aria2MirrorCount">
+          <option value="1">1 个（保守）</option>
+          <option value="2">2 个</option>
+          <option value="3">3 个（提速）</option>
+          <option value="5">5 个（激进）</option>
+        </select>
+      </div>
+      <div>
+        <label class="f">aria2 选源策略</label>
+        <select id="aria2UriSelector">
+          <option value="adaptive">adaptive（自动选快源）</option>
+          <option value="feedback">feedback（历史测速）</option>
+          <option value="inorder">inorder（顺序）</option>
+        </select>
+      </div>
+      <div>
+        <label class="f">aria2 磁盘缓存</label>
+        <select id="aria2DiskCache">
+          <option value="0">关闭</option>
+          <option value="64">64MB</option>
+          <option value="128">128MB</option>
+          <option value="256">256MB</option>
+        </select>
+      </div>
+      <div>
+        <label class="f">aria2 单连接低速断开</label>
+        <select id="aria2LowestSpeed">
+          <option value="0">关闭</option>
+          <option value="64">64KB/s</option>
+          <option value="128">128KB/s</option>
+          <option value="256">256KB/s</option>
+        </select>
+      </div>
+      <div>
+        <label class="f">v2 直链池</label>
+        <select id="v2UrlPoolSize">
+          <option value="1">1 条（保守）</option>
+          <option value="3">3 条</option>
+          <option value="6">6 条（激进）</option>
+          <option value="12">12 条（压测）</option>
+          <option value="20">20 条（极限）</option>
+        </select>
+      </div>
+      <div>
+        <label class="f">夸克授权模式</label>
+        <select id="quarkAuthMode">
+          <option value="auto">自动（有 Cookie 用登录，否则访客）</option>
+          <option value="guest">访客免登录（官方允许的小文件）</option>
+          <option value="login">强制登录</option>
+        </select>
+      </div>
+      <div>
+        <label class="f">夸克取直链方式</label>
+        <select id="preferPath">
+          <option value="auto">自动（需足够网盘空间）</option>
+          <option value="transfer">强制转存</option>
+        </select>
+      </div>
+    </div>
+    </div>
+    <div class="row" style="margin-top:14px;">
+      <button class="primary" onclick="saveSettings()">保存设置</button>
+      <span class="msg" id="setMsg" style="margin-top:0;"></span>
+    </div>
+    <p class="hint" id="engineInfo" style="display:none;margin-top:8px;"></p>
+  </div>
+</section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+let parsed = null;
+let provider = null;
+
+document.querySelectorAll('nav button').forEach(btn => {
+  btn.onclick = () => {
+    document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    ['parse','tasks','settings'].forEach(t => $('tab-'+t).style.display = t===btn.dataset.tab?'':'none');
+    if (btn.dataset.tab === 'tasks') refreshTasks();
+  };
+});
+
+function fmtSize(n) {
+  if (!n && n !== 0) return '-';
+  const u = ['B','KB','MB','GB','TB']; let i = 0;
+  while (n >= 1024 && i < u.length-1) { n /= 1024; i++; }
+  return n.toFixed(n >= 100 || i === 0 ? 0 : 1) + ' ' + u[i];
+}
+function fmtEta(s) {
+  if (!s || s <= 0) return '--';
+  if (s > 3600) return Math.round(s/3600) + ' 小时';
+  if (s > 60) return Math.round(s/60) + ' 分钟';
+  return Math.round(s) + ' 秒';
+}
+async function api(path, opts={}) {
+  const resp = await fetch(path, Object.assign({headers:{'Content-Type':'application/json'}}, opts));
+  const body = await resp.json().catch(()=>({}));
+  if (!resp.ok) throw new Error(body.detail?.message || body.detail || ('HTTP '+resp.status));
+  return body;
+}
+
+$('linkInput').addEventListener('input', e => {
+  const v = e.target.value;
+  const pwd = v.match(/[?&]pwd=([0-9a-zA-Z]+)/);
+  if (pwd) $('pwdInput').value = pwd[1];
+  if (/quark\.cn/.test(v)) { provider='quark'; $('providerTag').textContent='已识别：夸克网盘'; }
+  else { provider=null; $('providerTag').textContent=''; }
+});
+
+async function doParse() {
+  const msg = $('parseMsg');
+  msg.className = 'msg';
+  if (!$('linkInput').value.trim()) { msg.className='msg err'; msg.textContent='请粘贴链接'; return; }
+  if (!provider) { msg.className='msg err'; msg.textContent='暂不支持该链接，仅支持夸克网盘分享'; return; }
+  $('parseBtn').disabled = true;
+  try {
+    const body = JSON.stringify({url: $('linkInput').value.trim(), passcode: $('pwdInput').value.trim()});
+    const r = await api('/api/'+provider+'/parse', {method:'POST', body});
+    parsed = r; renderTree();
+    let meta = '共 ' + fmtSize(r.total_size);
+    if (r.free_capacity != null) meta += ' · 账号可用空间 ' + fmtSize(r.free_capacity);
+    if (r.free_capacity != null && r.total_size > r.free_capacity)
+      meta += '（超出空间：自动接力转存，单文件需小于可用空间）';
+    $('shareMeta').textContent = meta;
+    $('shareTitle').textContent = r.title || '分享内容';
+    $('resultCard').style.display = '';
+  } catch(e) { msg.className='msg err'; msg.textContent=e.message; }
+  finally { $('parseBtn').disabled = false; }
+}
+
+function nodeLine(node, depth) {
+  const div = document.createElement('div');
+  div.className = 'node-line' + (node.is_dir ? ' dir' : '');
+  div.style.paddingLeft = (depth*16+6)+'px';
+  const cb = document.createElement('input'); cb.type='checkbox'; cb.checked=true;
+  cb.dataset.fid = node.fid; cb.dataset.rel = relOf(node); cb.onchange = () => onCheck(cb);
+  const name = document.createElement('span'); name.className='name'; name.textContent=node.name;
+  const size = document.createElement('span'); size.className='size'; size.textContent = node.is_dir?'':fmtSize(node.size);
+  div.append(cb, name, size);
+  return div;
+}
+function relOf(node) { return node.__rel; }
+
+function assignRel(nodes, prefix) {
+  nodes.forEach(n => {
+    n.__rel = prefix ? prefix + '/' + n.name : n.name;
+    if (n.children) assignRel(n.children, n.__rel);
+  });
+}
+function renderTree() {
+  assignRel(parsed.tree, '');
+  const box = $('treeBox'); box.innerHTML='';
+  buildLevel(parsed.tree, box, 0);
+  updateSel();
+}
+function buildLevel(nodes, parentEl, depth) {
+  nodes.forEach(n => {
+    parentEl.appendChild(nodeLine(n, depth));
+    if (n.is_dir && n.children && n.children.length) buildLevel(n.children, parentEl, depth+1);
+  });
+}
+function onCheck(cb) {
+  const box = $('treeBox');
+  const prefix = cb.dataset.rel + '/';
+  box.querySelectorAll('input[type=checkbox]').forEach(c => {
+    if (c.dataset.rel.startsWith(prefix)) c.checked = cb.checked;
+  });
+  updateSel();
+}
+function toggleAll(on) {
+  $('treeBox').querySelectorAll('input[type=checkbox]').forEach(c => c.checked = on);
+  updateSel();
+}
+function updateSel() {
+  const sel = [...$('treeBox').querySelectorAll('input[type=checkbox]')].filter(c=>c.checked && !c.dataset.childDir);
+  let count=0, bytes=0;
+  sel.forEach(c => {
+    const f = findByRel(c.dataset.rel);
+    if (f && !f.is_dir) { count++; bytes += f.size; }
+  });
+  $('selInfo').textContent = `已选 ${count} 个文件，共 ${fmtSize(bytes)}`;
+}
+function findByRel(rel, nodes=parsed.tree) {
+  for (const n of nodes) {
+    if (n.__rel === rel) return n;
+    if (n.children) { const r = findByRel(rel, n.children); if (r) return r; }
+  }
+  return null;
+}
+
+async function createTask() {
+  const sel = [...$('treeBox').querySelectorAll('input[type=checkbox]')]
+    .filter(c => c.checked).map(c => c.dataset.rel)
+    .filter(rel => { const f = findByRel(rel); return f && !f.is_dir; });
+  if (!sel.length) return alert('请选择要下载的文件');
+  $('createBtn').disabled = true;
+  try {
+    await api('/api/tasks', {method:'POST', body: JSON.stringify({
+      provider, url: $('linkInput').value.trim(),
+      passcode: $('pwdInput').value.trim(), rel_paths: sel
+    })});
+    document.querySelector('[data-tab=tasks]').click();
+  } catch(e) { alert('创建失败: '+e.message); }
+  finally { $('createBtn').disabled = false; }
+}
+
+let es = null;
+async function refreshTasks() {
+  try { renderTasks(await api('/api/tasks?all=1')); } catch(e) {}
+  if (es) es.close();
+  es = new EventSource('/api/tasks/stream');
+  es.onmessage = ev => renderTasks(JSON.parse(ev.data));
+}
+function fmtHMS(sec) {
+  sec = Math.floor(sec || 0);
+  return [Math.floor(sec/3600), Math.floor(sec%3600/60), sec%60].map(n => String(n).padStart(2,'0')).join(':');
+}
+function flipDigits(el, text) {
+  const prev = el.dataset.val;
+  el.dataset.val = text;
+  const cell = c => `<i class="fc${c===':'?' colon':''}"><b>${c}</b></i>`;
+  if (!prev || prev.length !== text.length) {
+    el.innerHTML = [...text].map(cell).join('');
+    return;
+  }
+  el.innerHTML = [...text].map((c, i) => {
+    const p = prev[i];
+    if (p === c) return cell(c);
+    return `<i class="fc${c===':'?' colon':''}"><b class="fout">${p}</b><b class="fin">${c}</b></i>`;
+  }).join('');
+}
+function renderTasks(list) {
+  const box = $('taskList');
+  const summary = $('taskSummary');
+  const visible = list.filter(t => t.status !== 'completed');
+  summary.style.display = list.length ? '' : 'none';
+  if (!visible.length) {
+    box.innerHTML='<div class="empty">暂无任务</div>';
+    return;
+  }
+  const totalBytes = visible.reduce((sum, t) => sum + (t.total || 0), 0);
+  const downloadedBytes = list.reduce((sum, t) => sum + (t.downloaded || 0), 0);
+  const activeSpeed = visible.reduce((sum, t) => sum + (t.status === 'downloading' ? (t.speed || 0) : 0), 0);
+  const activeCount = visible.filter(t => t.status === 'downloading').length;
+
+  const totalActiveSec = list.reduce((sum, t) => sum + (t.active_seconds || 0), 0);
+  flipDigits($('sumTime'), fmtHMS(totalActiveSec));
+  const avgSpeed = totalActiveSec >= 3 ? downloadedBytes / totalActiveSec : 0;
+  $('sumAvg').textContent = avgSpeed >= 51200 ? (avgSpeed/1048576).toFixed(2)+' M/s' : '—';
+  const remainBytes = Math.max(totalBytes - visible.reduce((sum, t) => sum + (t.downloaded || 0), 0), 0);
+  $('sumEta').textContent = activeCount && activeSpeed > 1024 && remainBytes > 0
+    ? Math.ceil(remainBytes / activeSpeed) + 's' : '—';
+  $('sumSpeed').textContent = fmtSize(activeSpeed) + '/s';
+  $('sumActive').textContent = activeCount + ' 个';
+
+  box.innerHTML = visible.map(t => {
+    const pct = t.total ? (t.downloaded/t.total*100).toFixed(1) : '0.0';
+    const err = t.error ? `<div class="hint" style="color:#ff9aa6;margin-top:10px;">stderr: ${esc(t.error)}</div>` : '';
+    const cur = t.current_file && t.status==='downloading' ? `<div class="hint" style="margin-top:10px;">stdout: ${esc(t.current_file)}</div>`:'';
+    const skipped = t.files_skipped ? `<span>跳过 ${t.files_skipped} 个 · ${fmtSize(t.bytes_skipped||0)}</span>` : '';
+    const acts = [];
+    if (t.status==='downloading'||t.status==='preparing'||t.status==='pending') acts.push('<button class="ghost danger" onclick="act(\''+t.id+'\',\'pause\')">暂停</button>');
+    else if (t.status==='cancelled'||t.status==='failed') acts.push('<button class="ghost" onclick="act(\''+t.id+'\',\'resume\')">继续</button>');
+    acts.push('<button class="ghost danger" onclick="delTask(\''+t.id+'\')">删除</button>');
+    return `<div class="task">
+      <div class="task-head">
+        <span class="badge ${t.status}">${statusText(t.status)}</span>
+        <span class="task-title">${esc(t.title)}</span>
+        <span class="badge">${({relay:'接力转存',transfer:'转存',direct:'直链',guest:'访客直链'}[t.mode]||t.mode)} · ${t.provider}</span>
+        ${acts.join('')}
+      </div>
+      <div class="progress"><div style="width:${pct}%"></div></div>
+      <div class="task-meta">
+        <span>${pct}%</span>
+        <span>${fmtSize(t.downloaded)} / ${fmtSize(t.total)}</span>
+        ${t.status==='downloading'?`<span>${fmtSize(t.speed)}/s</span><span>剩余 ${fmtEta(t.eta)}</span>`:''}
+        <span>${t.status==='downloading' ? ('已下 ' + fmtSize(t.downloaded)) : (t.files_done + '/' + t.files_total + ' 文件')}</span>
+        ${skipped}
+      </div>${cur}${err}</div>`;
+  }).join('');
+}
+function esc(s){return String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+function statusText(s){return {pending:'等待中',preparing:'准备中',downloading:'下载中',completed:'已完成',failed:'失败',cancelled:'已暂停'}[s]||s;}
+async function act(id, action){ try{ await api(`/api/tasks/${id}/${action}`, {method:'POST'}); }catch(e){alert(e.message);} }
+async function delTask(id){
+  if(!confirm('删除任务记录？（已下载文件保留，断点数据保留可重下续传）')) return;
+  try{ await api(`/api/tasks/${id}`, {method:'DELETE'}); }catch(e){}
+}
+
+async function loadSettings() {
+  const s = await api('/api/settings');
+  $('downloadDir').value = s.download_dir || '';
+  $('conns').value = s.connections_per_task || 1;
+  $('maxTasks').value = s.max_concurrent_tasks || 1;
+  $('preferPath').value = s.quark_prefer_path || 'auto';
+  $('quarkAuthMode').value = s.quark_auth_mode || 'auto';
+  $('downloadEngine').value = s.download_engine || 'auto';
+  $('aria2MinSpeed').value = s.aria2_min_speed_mb ?? 0;
+  $('aria2WatchSeconds').value = s.aria2_watch_seconds || 300;
+  $('aria2MirrorCount').value = s.aria2_mirror_count || 1;
+  $('aria2UriSelector').value = s.aria2_uri_selector || 'adaptive';
+  $('aria2DiskCache').value = s.aria2_disk_cache_mb || 64;
+  $('aria2LowestSpeed').value = s.aria2_lowest_speed_kb || 64;
+  $('v2UrlPoolSize').value = s.v2_url_pool_size || 1;
+  api('/api/engines').then(e => {
+    const aria2Text = e.aria2_available
+      ? 'aria2c 已安装：自动模式会优先使用 aria2c 下载。'
+      : 'aria2c 未安装：自动模式会回退内置 Python。macOS 可执行 brew install aria2';
+    $('engineInfo').textContent = aria2Text + ' 自研 v2 分片会扫描已有稀疏文件，只补缺失区间；v2 直链池会轮换多条官方直链压测源站上限。';
+  }).catch(()=>{});
+  $('quarkCookie').placeholder = s.has_quark_cookie ? `已保存（${s.quark_cookie_preview}），留空则不修改` : '__pus=...; __puus=...;';
+}
+async function saveSettings() {
+  const body = {};
+  const qk = $('quarkCookie').value.trim(); if (qk) body.quark_cookie = qk;
+  if ($('downloadDir').value.trim()) body.download_dir = $('downloadDir').value.trim();
+  body.connections_per_task = parseInt($('conns').value);
+  body.max_concurrent_tasks = parseInt($('maxTasks').value);
+  body.quark_prefer_path = $('preferPath').value;
+  body.quark_auth_mode = $('quarkAuthMode').value;
+  body.download_engine = $('downloadEngine').value;
+  body.aria2_min_speed_mb = parseInt($('aria2MinSpeed').value);
+  body.aria2_watch_seconds = parseInt($('aria2WatchSeconds').value);
+  body.aria2_mirror_count = parseInt($('aria2MirrorCount').value);
+  body.aria2_uri_selector = $('aria2UriSelector').value;
+  body.aria2_disk_cache_mb = parseInt($('aria2DiskCache').value);
+  body.aria2_lowest_speed_kb = parseInt($('aria2LowestSpeed').value);
+  body.v2_url_pool_size = parseInt($('v2UrlPoolSize').value);
+  try {
+    await api('/api/settings', {method:'POST', body: JSON.stringify(body)});
+    showMsg($('setMsg'), 'ok', '设置已保存'); loadSettings();
+    $('quarkCookie').value='';
+  } catch(e) { showMsg($('setMsg'), 'err', e.message); }
+}
+function showMsg(el, cls, text) { el.className='msg '+cls; el.textContent=text; setTimeout(()=>{el.className='msg';},4000); }
+
+async function checkQuark() {
+  $('quarkInfo').textContent = '检测中...';
+  try {
+    const r = await api('/api/quark/check', {method:'POST'});
+    $('quarkInfo').textContent = `${r.nickname||'已登录'} · ${r.member_type} · 可用 ${fmtSize(r.free_capacity)}`;
+  } catch(e) { $('quarkInfo').textContent = '✗ ' + e.message; }
+}
+
+async function logoutQuark() {
+  if (!confirm('确认退出夸克登录？将清除本机保存的 Cookie，之后走访客模式。')) return;
+  try {
+    await api('/api/settings', {method:'POST', body: JSON.stringify({quark_cookie:''})});
+    $('quarkInfo').textContent = '✓ 已退出登录';
+    loadSettings();
+  } catch(e) { alert('退出失败: ' + e.message); }
+}
+
+let qrTimer = null;
+async function startQrLogin() {
+  clearInterval(qrTimer);
+  $('qrBtn').disabled = true; $('qrBtn').textContent = '生成二维码…';
+  try {
+    const r = await api('/api/quark/qrcode', {method:'POST'});
+    $('qrBox').innerHTML = r.svg.replace('<svg ', '<svg style="width:200px;height:200px;display:block;" ');
+    $('qrArea').style.display = '';
+    $('qrStatus').textContent = '请用夸克 APP 扫描二维码…';
+    const token = r.token;
+    qrTimer = setInterval(async () => {
+      try {
+        const p = await api('/api/quark/qrcode/poll', {method:'POST', body: JSON.stringify({token})});
+        if (p.state === 'success') {
+          clearInterval(qrTimer);
+          $('qrStatus').textContent = p.member && p.member.nickname
+            ? `✓ 登录成功：${p.member.nickname} · 可用 ${fmtSize(p.member.free_capacity)}`
+            : '✓ 登录成功';
+          $('quarkInfo').textContent = '';
+          setTimeout(() => { $('qrArea').style.display='none'; }, 3000);
+        } else if (p.state === 'expired') {
+          clearInterval(qrTimer);
+          $('qrStatus').textContent = p.message + '，请重新点击「扫码登录」';
+        } else if (p.message === '等待扫码') {
+          $('qrStatus').textContent = '请用夸克 APP 扫描二维码…';
+        } else if (p.message) {
+          $('qrStatus').textContent = '手机上请确认登录…';
+        }
+      } catch(e) {}
+    }, 2000);
+  } catch(e) {
+    alert('二维码获取失败: ' + e.message);
+  } finally {
+    $('qrBtn').disabled = false; $('qrBtn').textContent = '扫码登录（推荐）';
+  }
+}
+
+let tmpDirFid = null;
+async function loadDrive() {
+  const info = $('driveInfo');
+  info.textContent = '加载中...';
+  try {
+    const checkR = await api('/api/quark/check', {method:'POST'});
+    info.textContent = `总 ${fmtSize(checkR.total_capacity)} · 已用 ${fmtSize(checkR.use_capacity)} · 可用 ${fmtSize(checkR.free_capacity)}`;
+    const r = await api('/api/quark/files?pdir_fid=0');
+    const box = $('driveList'); box.innerHTML = '';
+    if (!r.items.length) { box.innerHTML = '<div class="empty">根目录为空</div>'; return; }
+    r.items.forEach(f => {
+      const line = document.createElement('div');
+      line.className = 'node-line';
+      const cb = document.createElement('input');
+      cb.type = 'checkbox'; cb.dataset.fid = f.fid; cb.dataset.name = f.name;
+      cb.onchange = updateDriveSel;
+      const name = document.createElement('span'); name.className='name'; name.textContent = (f.is_dir?'📁 ':'📄 ') + f.name;
+      const size = document.createElement('span'); size.className='size'; size.textContent = f.is_dir?'':fmtSize(f.size);
+      line.append(cb, name, size);
+      box.appendChild(line);
+    });
+  } catch(e) { info.textContent = '✗ ' + e.message; }
+}
+function updateDriveSel() {}
+async function deleteSelected() {
+  const sel = [...$('driveList').querySelectorAll('input:checked')];
+  if (!sel.length) return alert('请先勾选要删除的文件');
+  if (!confirm(`确认删除选中的 ${sel.length} 项？此操作不可恢复！`)) return;
+  try {
+    await api('/api/quark/files/delete', {method:'POST', body: JSON.stringify({fids: sel.map(c=>c.dataset.fid)})});
+    loadDrive();
+  } catch(e) { alert('删除失败: '+e.message); }
+}
+async function cleanTmp() {
+  if (!confirm('清空 .pan-dl-tmp 临时目录（下载残留）？')) return;
+  try {
+    const root = await api('/api/quark/files?pdir_fid=0');
+    const tmp = root.items.find(f => f.name === '.pan-dl-tmp' && f.is_dir);
+    if (!tmp) return alert('未找到 .pan-dl-tmp 目录');
+    const inner = await api('/api/quark/files?pdir_fid=' + tmp.fid);
+    const all = inner.items.map(f=>f.fid);
+    if (!all.length) return alert('临时目录已是空的');
+    await api('/api/quark/files/delete', {method:'POST', body: JSON.stringify({fids: [tmp.fid]})});
+    alert(`已清空临时目录（${all.length} 项）`);
+    loadDrive();
+  } catch(e) { alert('清理失败: '+e.message); }
+}
+
+loadSettings().catch(()=>{});
+</script>
+</body>
+</html>

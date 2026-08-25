@@ -1,0 +1,6 @@
+-r requirements.txt
+pywebview>=5.0
+pyinstaller>=6.0
+pyobjc-framework-Cocoa>=10.0; sys_platform == "darwin"
+pystray>=0.19.5; sys_platform == "win32"
+pillow>=10.0; sys_platform == "win32"
