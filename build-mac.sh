@@ -18,6 +18,7 @@ if [ -z "$ARIA_SRC" ]; then
   echo "错误: 本机未找到 aria2c，请先 brew install aria2"; exit 1
 fi
 RES_BIN="resources/bin"
+rm -rf "$RES_BIN"
 mkdir -p "$RES_BIN/lib"
 cp "$ARIA_SRC" "$RES_BIN/aria2c"
 chmod +x "$RES_BIN/aria2c"
